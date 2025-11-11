@@ -31,6 +31,11 @@ const OrderSchema = new mongoose.Schema(
       type: String,
       unique: true,
       required: true,
+      default: function() {
+        const timestamp = Date.now();
+        const random = Math.floor(Math.random() * 1000);
+        return `ORD-${timestamp}-${random}`;
+      }
     },
     customerName: {
       type: String,
@@ -75,16 +80,6 @@ const OrderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
-
-// Generate order number before saving
-OrderSchema.pre("save", async function (next) {
-  if (!this.orderNumber) {
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000);
-    this.orderNumber = `ORD-${timestamp}-${random}`;
-  }
-  next();
-});
 
 module.exports = mongoose.model("Order", OrderSchema);
 

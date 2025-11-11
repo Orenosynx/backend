@@ -2,6 +2,8 @@ const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
+const { authenticate, authorizeRoles } = require("../middleware/auth.middleware");
+const upload = require('../middleware/upload.middleware');
 
 // Middleware to check MongoDB connection
 const checkConnection = (req, res, next) => {
@@ -66,10 +68,18 @@ router.get("/:id", checkConnection, async (req, res) => {
   }
 });
 
-// Create product
-router.post("/", async (req, res) => {
+// Create product with optional image upload
+router.post("/", authenticate, authorizeRoles("Admin"), upload.single('image'), async (req, res) => {
   try {
-    const product = new Product(req.body);
+    const data = { ...req.body };
+    if (req.file) {
+      // Build public URL for uploaded file
+      const host = req.get('host');
+      const protocol = req.protocol;
+      data.image = `${protocol}://${host}/uploads/${req.file.filename}`;
+    }
+
+    const product = new Product(data);
     await product.save();
     res.status(201).json(product);
   } catch (err) {
@@ -77,25 +87,26 @@ router.post("/", async (req, res) => {
   }
 });
 
-// Update product
-router.put("/:id", async (req, res) => {
+// Update product with optional image upload
+router.put('/:id', authenticate, authorizeRoles('Admin'), upload.single('image'), async (req, res) => {
   try {
-    const product = await Product.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
-    if (!product) {
-      return res.status(404).json({ error: "Product not found" });
+    const update = { ...req.body };
+    if (req.file) {
+      const host = req.get('host');
+      const protocol = req.protocol;
+      update.image = `${protocol}://${host}/uploads/${req.file.filename}`;
     }
+
+    const product = await Product.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    if (!product) return res.status(404).json({ error: 'Product not found' });
     res.json(product);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
-
+ 
 // Delete product
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", authenticate, authorizeRoles("Admin"), async (req, res) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) {
